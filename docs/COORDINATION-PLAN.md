@@ -1,6 +1,9 @@
 # 9XD coordination plan
 
-Updated: 2026-11-27. Published stable Windows release 0.4.2 at commit 22520a2. Verified ZIP integrity, runtime contents and matching GitHub SHA-256. Changes and scope in docs/releases/v0.4.2.md.
+Updated: 2026-12-14. CLion and desktop dependencies.
+
+- [x] Rebased desktop configuration on the current main UI. [Setup](desktop-builds.md) covers external build directories, Qt image plugins, Python, Vulkan, optional FBX, Apple SDK detection and the MoltenVK shader identifier. Added .github/workflows/desktop.yml. Windows local build completed, including shaders and executable link.
+- [ ] Verify hosted Windows and macOS builds and test the macOS viewport and script runner on hardware. Owner: Codex / macOS maintainer.
 
 
 
