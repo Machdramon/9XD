@@ -5,17 +5,47 @@
       "name": "base-debug",
       "hidden": true,
       "generator": "Ninja",
-      "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
     },
     {
       "name": "base-macos",
-      "hidden": true,
+      "displayName": "9XD macOS (native)",
       "inherits": "base-debug",
-      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"},
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "binaryDir": "$env{HOME}/Library/Caches/9XD/${presetName}",
       "cacheVariables": {
-        "CMAKE_C_COMPILER": "/usr/bin/clang",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_PREFIX_PATH": "$env{HOME}/Qt/6.11.2/macos",
         "CMAKE_CXX_COMPILER": "/usr/bin/clang++",
-        "CMAKE_OSX_ARCHITECTURES": "arm64"
+        "CMAKE_C_COMPILER": "/usr/bin/clang"
+      },
+      "hidden": true
+    },
+    {
+      "name": "mac-native",
+      "inherits": "base-macos",
+      "displayName": "9XD macOS (native)"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "mac-native",
+      "configurePreset": "mac-native",
+      "jobs": 2
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "mac-native",
+      "configurePreset": "mac-native",
+      "output": {
+        "outputOnFailure": true
       }
     }
   ]

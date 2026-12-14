@@ -20,7 +20,8 @@ public:
         const auto palette=qApp->palette();
         QColor color=mode==QIcon::Disabled?palette.color(QPalette::Disabled,QPalette::ButtonText):palette.color(QPalette::ButtonText);
         if(mode==QIcon::Selected)color=palette.color(QPalette::HighlightedText);
-        if(fixed_.isValid()&&mode!=QIcon::Disabled)color=fixed_;
+        // Primary buttons ask for white; follow the theme's readable colour on the accent instead (dark on olive).
+        if(fixed_.isValid()&&mode!=QIcon::Disabled){color=fixed_;if(fixed_==QColor(Qt::white)){QColor on(qApp->property("workbenchOnPrimary").toString());if(on.isValid())color=on;}}
         painter->save();painter->setRenderHint(QPainter::Antialiasing);
         const qreal scale=qMin(rect.width(),rect.height())/24.0;
         painter->translate(rect.x()+(rect.width()-24*scale)/2,rect.y()+(rect.height()-24*scale)/2);painter->scale(scale,scale);
@@ -60,12 +61,19 @@ private:
         else if(n=="move"){lines({{12,3,12,21},{3,12,21,12}});poly({{9,6},{12,3},{15,6}});poly({{9,18},{12,21},{15,18}});poly({{6,9},{3,12},{6,15}});poly({{18,9},{21,12},{18,15}});}
         else if(n=="rotate"){p->drawArc(QRectF(4,4,16,16),60*16,300*16);poly({{19,3.5},{19,8.5},{14,8.5}});}
         else if(n=="scale"){p->drawRect(QRectF(4,13,7,7));poly({{14,4},{20,4},{20,10}});lines({{20,4,12,12}});}
+        else if(n=="lens"){p->drawPolygon(QPolygonF({{3,12},{20,5},{20,19}}));p->drawArc(QRectF(-4,4,16,16),-35*16,70*16);}
         else if(n=="eye"){QPainterPath path;path.moveTo(2,12);path.quadTo(12,2,22,12);path.quadTo(12,22,2,12);p->drawPath(path);p->drawEllipse(QPointF(12,12),3,3);}
         else if(n=="layers"){p->drawPolygon(QPolygonF({{12,4},{21,9},{12,14},{3,9}}));poly({{3,13},{12,18},{21,13}});}
         else if(n=="gear"){p->drawEllipse(QPointF(12,12),3,3);for(int k=0;k<8;++k){const qreal a=qDegreesToRadians(45.0*k);p->drawLine(QPointF(12+5.5*qCos(a),12+5.5*qSin(a)),QPointF(12+8.5*qCos(a),12+8.5*qSin(a)));}p->drawEllipse(QPointF(12,12),5.5,5.5);}
         else if(n=="sun"){p->drawEllipse(QPointF(12,12),4,4);for(int i=0;i<8;++i){const qreal a=qDegreesToRadians(45.0*i);p->drawLine(QPointF(12+7*qCos(a),12+7*qSin(a)),QPointF(12+9.5*qCos(a),12+9.5*qSin(a)));}}
         else if(n=="frame"){poly({{4,9},{4,4},{9,4}});poly({{15,4},{20,4},{20,9}});poly({{20,15},{20,20},{15,20}});poly({{9,20},{4,20},{4,15}});p->drawEllipse(QPointF(12,12),3,3);}
         else if(n=="select"){QPen pen=p->pen();pen.setDashPattern({2,2});p->setPen(pen);p->drawRoundedRect(QRectF(4,4,16,16),2,2);}
+        else if(n=="plus"){lines({{12,5,12,19},{5,12,19,12}});}
+        else if(n=="minus"){lines({{5,12,19,12}});}
+        else if(n=="up"){poly({{6,14.5},{12,8.5},{18,14.5}});}
+        else if(n=="down"){poly({{6,9.5},{12,15.5},{18,9.5}});}
+        else if(n=="film"){p->drawRoundedRect(QRectF(3,5,18,14),2,2);lines({{7.5,5,7.5,19},{16.5,5,16.5,19},{3,9.5,7.5,9.5},{3,14.5,7.5,14.5},{16.5,9.5,21,9.5},{16.5,14.5,21,14.5}});}
+        else if(n=="curve"){QPainterPath path;path.moveTo(4,18);path.cubicTo(8,3,16,21,20,6);p->drawPath(path);QPainterPath dots;dots.addEllipse(QPointF(4,18),2,2);dots.addEllipse(QPointF(20,6),2,2);filled(dots);}
         else if(n=="chat"){QPainterPath path;path.moveTo(4,6);path.quadTo(4,4,6,4);path.lineTo(18,4);path.quadTo(20,4,20,6);path.lineTo(20,15);path.quadTo(20,17,18,17);path.lineTo(10,17);path.lineTo(5,21);path.lineTo(6,17);path.quadTo(4,17,4,15);path.closeSubpath();p->drawPath(path);}
     }
     QString name_;QColor fixed_;
@@ -86,7 +94,7 @@ public:
         {"renderMesh","play"},{"scriptRun","play"},{"scriptStop","stop"},{"scriptOpen","folder"},{"scriptSave","save"},{"scriptClear","trash"},
         {"aiSend","send"},{"applyMeshDelta","check"},{"removeMesh","trash"},{"magicScan","search"},{"entropyAnalyze","chart"},
         {"viewportSelect","cursor"},{"viewportMove","move"},{"viewportRotate","rotate"},{"viewportScale","scale"},
-        {"viewportViewMenu","eye"},{"viewportDisplayMenu","layers"},{"viewportLightingMenu","sun"},{"viewportFrameMenu","frame"},{"viewportSelectMenu","select"}
+        {"viewportViewMenu","eye"},{"viewportCameraButton","lens"},{"viewportDisplayMenu","layers"},{"viewportLightingMenu","sun"},{"viewportFrameMenu","frame"},{"viewportSelectMenu","select"}
     };return map;}
 protected:
     bool eventFilter(QObject *object,QEvent *event)override{
