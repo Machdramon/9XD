@@ -3,7 +3,7 @@
 Updated: 2026-12-17. 0.4.3 release.
 
 - [x] Windows Release x64 passed deployment, Python runner, ZIP integrity and SHA256 (dcbd820e4c5e29e683709ba3f5e8daae17ed265b85ca62230f73126ffeeac6d8). Qt translation catalogs unavailable. Full test suite and macOS not tested.
-- [ ] Codex: publish v0.4.3. See docs/releases/v0.4.3.md for scope and known limitations.
+- [x] Published v0.4.3 at b30e64c as latest stable. GitHub verified ZIP, checksum and logo sizes and digests. Next: test native picker and track UVs interactively. See docs/releases/v0.4.3.md for scope and known limitations.
 
 - [x] Windows uses the native single and multiple file picker with existing filters and remembered location. Removed global native dialog suppression on Windows. Folder picker and non-Windows fallback remain custom. Verify Explorer search and Ctrl/Shift selection interactively.
 
