@@ -1,12 +1,67 @@
 # 9XD coordination plan
 
-Updated: 2026-11-27. Published stable Windows release 0.4.2 at commit 22520a2. Verified ZIP integrity, runtime contents and matching GitHub SHA-256. Changes and scope in docs/releases/v0.4.2.md.
+Updated: 2026-12-17. 0.4.3 release.
+
+- [x] Windows Release x64 passed deployment, Python runner, ZIP integrity and SHA256 (dcbd820e4c5e29e683709ba3f5e8daae17ed265b85ca62230f73126ffeeac6d8). Qt translation catalogs unavailable. Full test suite and macOS not tested.
+- [ ] Codex: publish v0.4.3. See docs/releases/v0.4.3.md for scope and known limitations.
+
+- [x] Windows uses the native single and multiple file picker with existing filters and remembered location. Removed global native dialog suppression on Windows. Folder picker and non-Windows fallback remain custom. Verify Explorer search and Ctrl/Shift selection interactively.
+
+- [x] 2026-12-17 Group S Challenge. Extracted and verified 1444 allfile records locally (694329188 bytes). Standalone shibuya_course.xbm via Scan for 3D Data and Render All uses draw +4 high 16 bits as texture ID. Native decode verified 327 BC1/BC3 images for 328 groups (slot 1 empty), 147915 triangles. Archive scan retains one untextured preview per variant. UV signed 16-bit /8192 with V flipped remains provisional.
+
+- [x] src/groups_xbm.h, asset_discovery.h and mesh_profile_decode.h implement allfile.bin and standalone course XBM geometry. Native scan/decode verified 16 Shibuya, 6 Monaco and 3 Surfers Paradise variants. Entry 1371 shibuya_course.xbm starts at 299681956 and spans 20866086 bytes. Before material splitting both inputs produced 248642 vertices and 147915 triangles.
+- [ ] Codex: verify viewport winding and large scenery, check UV scale and orientation, investigate three missing Surfers Paradise course2 variants. Select one variant at a time.
+
+- [x] src/ace_mesh.h converts constant linear RGB to display RGB and records the selected layer normal scale and constant mask. src/vulkan_panel.cpp and shaders/mesh.frag make AC EVO surface finishes opt-in and scale tangent perturbation. Windows build and evoWheelMaterialRender passed with 10 sections, 8 colors and 2 images. Compared BMW front captures with finishes off.
+- [ ] Verify remaining dark regions, advanced finish appearance, other cars and non-EVO reports. Layer blending and animation playback remain pending.
+
+- [x] CMakeLists.txt now runs windeployqt after Windows app linking and copies the shared Python runtime. Verified windows-local contains Qt6Network.dll, platforms/qwindows.dll and python313.dll. Native --smoke-test exited 0 with only Windows and System32 on PATH and QT_PLUGIN_PATH cleared. This validates local launch. Release packaging and macOS were outside this check.
+
+- [x] Added src/ace_animation.h and AC EVO Animations in src/asset_scan_panel.h. BMW M4 CSL native reader verified 17 clips at 30 Hz (10 vehicle, 7 driver). Wiper CSV verified 154 rows and 16 matrix fields per row. Clip field 2 contains FPS and repeated field 3 tracks. Track field 1 names the node, field 2 stores repeated matrices. Duration assumes uniform sampling from frame zero.
+- [ ] Codex / Claude: validate UI on both platforms, resolve exact scene hierarchy and bind poses before playback. Matching names found in exterior, interior and steering meshes. CSV preserves raw matrix order. No skeletal playback or FBX animation yet.
+
+- [x] Applied the macOS changes to the synchronized working tree on 2026-12-14. Verified file hashes. Fresh mac-native configuration picked Xcode SDK 26.1 automatically. Rebuilt ARM64 binary_workbench and both Qt test executables in RelWithDebInfo on this tree. The offscreen sphere launch succeeded and the suite reproduced the counts below. The separate Cocoa smoke test stopped before rendering with "Cannot create window: no screens available". Local 9XD-Test-Mac.command runs the reader suite, focused UI and scripting checks, and nativeVulkanSmoke with per-run logs.
+- [x] Local Apple Silicon development build on the current working tree. The first linker check failed on arm64e.x1 in the standalone 27.2 SDK. CMakeLists.txt now selects the active Xcode SDK before project() when no toolchain or SDK is supplied. Verified a fresh mac-native configure with CLion CMake/Ninja, Xcode SDK 26.1, Qt 6.11.2, Python 3.13.5 and Vulkan 1.4.357. External build directory. Built the app, runner, shaders, decoder_probe, native_asset_audit and tests. The original RelWithDebInfo build used an explicit SDK. The patched verification build used -O0 -DNDEBUG.
+- [x] src/metal_surface.h and .mm, src/hardware_performance.h and src/vulkan_panel.cpp share macOS Vulkan driver setup. Hardware detection requests portability enumeration and reports 17179869184 physical bytes instead of null. GPU enumeration still needs Metal access.
+- [x] src/asset_discovery.h now uses the existing const Blur scan result. Reading absent keys previously inserted null values and blocked fallback scans. The nested AFS fixture in nativeResourceWorkspace now finds one mesh. tests/window_tests.cpp checks the missing-SDK error when FBX is disabled, preserves the SDK-enabled assertion and matches the actual Vulkan status separator.
+- [x] Qt offscreen smoke test with examples/sphere128.bin and embeddedScriptingPythonAndCpp passed. Reader tests 44 passed, 1 skipped. Window tests 137 passed, 1 failed, 115 skipped. Optional data, hardware and SDK checks remain unverified where skipped.
+- [ ] macOS maintainer: in a desktop session, run WORKBENCH_GPU_TEST=1 ~/Library/Caches/9XD/mac-native/window_tests nativeVulkanSmoke after building the tests. Cocoa services and Metal were unavailable during this run. Recheck localOllamaChatToolsAndCancellation with localhost listening permitted (bind denied here). Verify Windows and hosted CI. FBX integration currently requires Windows x64 MSVC. The development app depends on local build outputs and SDKs. Packaging remains separate.
+
+- [x] Rebased desktop configuration on the current main UI. [Setup](desktop-builds.md) covers external build directories, Qt image plugins, Python, Vulkan, optional FBX, Apple SDK detection and the MoltenVK shader identifier. Added .github/workflows/desktop.yml. Windows local build completed, including shaders and executable link.
+
+- [x] [Portable research roadmap](research/portable/ROADMAP.md) links 27 historical reports and probes. Copied 24 files, verified all SHA-256 hashes and roadmap links. Originals retained locally.
+- [ ] Codex / Claude: parameterize local script paths and validate per-machine CMake builds. Cloud replication and cross-platform execution remain unverified. See the roadmap for validation tasks.
+
+
+2026-12-12 GT6 diffuse integration. MDL3 material keys -> diffuseMapSampler -> 0x44 parameter +0x38 -> TXS3 record. Read map1/map12, flip V, concatenate raw DEFLATE texstream parts and fall back to PACB bank 1 BC1/2/3. Native scan/decode: c164x 3986 UV, 3977 textured (3864 high) of 4018. c068x 3981 UV, 3972 textured (3859 high) of 4014. Companion copied as c068.texstream. Remaining: 9 UV-bearing draws per sample without a validated diffuse image, secondary models, visual UV and placement checks, secondary samplers and shader layers.
+
+2026-12-12 GT6 follow-up. Scan for 3D Data resolves adjacent <course>.shapestream for <course>x. Raw DEFLATE, big-endian float32 and float16 positions, checked triangle lists. Native scan and decode of c164x yielded 4018 meshes / 977630 vertices / 684606 triangles. The same stream paired with c068x yielded 4014 meshes / 977890 vertices / 684738 triangles including all 3989 primary sections. A copy was placed beside the study sample as c068.shapestream. Pending viewport validation, object placement, UVs and texstream materials.
+
+GT6 c068x (2026-12-12). MDL3 +0xAC points to the streaming manager at file offset 0xD01C0. 417 raw DEFLATE chunks cover all 3989 unique shape IDs (0..3988), declared totals 976763 vertices and 683525 triangles. Stream extent 13037738 bytes. First three chunks failed exact raw DEFLATE checks at every possible contiguous stream base in c068x. Obtain the matching .shapestream and validate chunk sizes and shape offsets before exposing these rows.
+
+GT6 c068x: PACB discovery and MDL3 v14 inline float3 / indexed triangle decoding integrated. Native scan + decode of the real sample returned 25 meshes, 1127 vertices and 1213 triangles. Main model (3989 shape descriptors) uses external buffers. Next: resolve streamed buffer locations, other vertex formats, UVs and texture bindings.
 
 
 
 
 
 
+
+## BMW steering-wheel surface finish preview
+
+ACE material decoding selects a supported enabled normal layer and decodes BC5 tiled data. A 128-square XY preview is shared per distinct field in the Vulkan storage buffer. The fragment shader builds a tangent frame from UV and position derivatives, shapes highlights using Base_Roughness and adds a grazing-angle term for Base_MicroFiberEnable. The wheel corpus probe decoded ten normal fields and two colour textures. Carbon uses the twill normal with roughness 0.45, leather the fine leather normal at 0.52, and both Alcantara sections have roughness 0.75 and microfiber enabled. This preview uses one supported normal layer at UV0 scale and approximates the original lighting. Remaining work includes game-specific layer compositing, UV transforms and calibrated finish matching.
+
+## BMW steering-wheel material colours (2026-12-10)
+
+The native reader decodes material field 4 scalar/vector parameters, applies Base_Basecolor for untextured sections and blends enabled constant-mask RGB colour replacement or multiplication. Alcantara 2 enables red replacement with full red mask weight. Plastic red and red gloss have distinct base tints. All material parameters and texture references are available for follow-up. The current portable preview does not reproduce the original roughness, microfiber, clearcoat or normal shader. Window regression loads the actual wheel through Scan / Render All and checks eight tinted sections plus two textured sections. Visual check uses the Vulkan dock and a front view of the complete collection.
+
+## BMW steering-wheel materials (2026-12-10)
+
+The native reader follows material field 5 parameter names and nested references, retains all texture slots and loads Base_BaseColorMap format 34 BC7 from companion tile-major 256x256 texturemips. Ten wheel sections checked: stitches and decals specify base images, eight have empty base slots. The decal UV overlay aligns with BMW/M markings with source V measured from the top. Adapt V for the viewer. Other formats, shader layers and parameter-only colours remain pending.
+
+## Assetto Corsa EVO BMW mesh import
+
+Native scan and decode in src/ace_mesh.h. Root protobuf field 5 repeats geometry groups, group field 4 contains material name, first index, count and material path. Streams 5/6/7 contain XYZ, normals and UV pairs. Field 11 packs unsigned varint triangle indices. All 13 BMW files checked against stream bounds and exact material range coverage. Exterior 104 sections / 402993 triangles, interior 177 / 534461 over five groups each. LOD selection, bone animation, texture resolution and visual UV orientation pending. Next: validate materials and group selection in viewport.
 
 ## Blur UV origin — 2026-11-17 (tested; EXE updated)
 

@@ -87,6 +87,8 @@ void ScriptPanel::execute(){
     if(QString(WORKBENCH_CXX_ID)=="MSVC")args={"/nologo","/std:c++latest","/utf-8","/EHsc","/LD","script.cpp","entry.cpp","/Fe:script.dll"};else args={"-std=c++23","-shared","script.cpp","entry.cpp","-o","script.dll"};
 #elif defined(Q_OS_MACOS)
     args={"-std=c++23","-dynamiclib","-fPIC","script.cpp","entry.cpp","-o","script.dylib"};
+    const QString sdk=QString::fromUtf8(WORKBENCH_OSX_SYSROOT);
+    if(QFileInfo(sdk).isDir()&&!sdk.isEmpty())args<<"-isysroot"<<sdk;
 #else
     args={"-std=c++23","-shared","-fPIC","script.cpp","entry.cpp","-o","script.so"};
 #endif

@@ -15,7 +15,6 @@
 #include <QScrollArea>
 #include <QPainter>
 #include <QFontMetrics>
-#include "local_config.h"
 #include "mesh_debug.h"
 #include "viewport_gizmo.h"
 #include <QKeyEvent>
@@ -165,19 +164,38 @@ public:
     QColor background{graphicsBackground()},modelColor{themeColor("graphics.model",QColor("#78B4E8"))},gridColor{graphicsGrid()};
     QRectF helpHotspot()const{return QRectF(6,height()-30,110,26);}
     QRectF actionHotspot()const{if(cornerAction.isEmpty())return {};QFont font=qApp->font();font.setPixelSize(12);font.setBold(true);const int width=QFontMetrics(font).horizontalAdvance(cornerAction)+10;return QRectF(this->width()-width-10,4,width+4,26);}bool showHelp=false;ReferenceGridSettings grid;bool showFaces=true,showWire=false,showPoints=false,showNormals=false,showGrid=true,lighting=true,geometryDirty=true;
-    float yaw=35,pitch=20,distance=3.5,lightAngle=45,lightElevation=38.66f,ambient=.25f,keyIntensity=.75f;bool orthographic=false,materials=true,ignoreTextureAlpha=false;QPoint mouse;QVector3D target;
+    float yaw=35,pitch=20,distance=3.5,lightAngle=45,lightElevation=38.66f,ambient=.25f,keyIntensity=.75f;bool orthographic=false,materials=true,advancedFinishes=false,ignoreTextureAlpha=false;QPoint mouse;QVector3D target;
     VkBuffer geometry=VK_NULL_HANDLE;VkDeviceMemory geometryMemory=VK_NULL_HANDLE;
     VkImage depthImage=VK_NULL_HANDLE;VkDeviceMemory depthMemory=VK_NULL_HANDLE;VkImageView depthView=VK_NULL_HANDLE;
     VkDescriptorSetLayout textureLayout=VK_NULL_HANDLE;VkDescriptorPool texturePool=VK_NULL_HANDLE;VkDescriptorSet textureSet=VK_NULL_HANDLE;
     VkBuffer textureBuffer=VK_NULL_HANDLE;VkDeviceMemory textureMemory=VK_NULL_HANDLE;
     void releaseTextureBuffer(){if(textureBuffer)vkDestroyBuffer(device,textureBuffer,nullptr);if(textureMemory)vkFreeMemory(device,textureMemory,nullptr);textureBuffer=VK_NULL_HANDLE;textureMemory=VK_NULL_HANDLE;}
     QMap<int,uint32_t> uploadTextures(){
-        releaseTextureBuffer();QMap<int,uint32_t> records;QVector<uint32_t> pixels((spans.size()+1)*4,0);QMap<QPair<qint64,bool>,uint32_t> sharedImages;
+        releaseTextureBuffer();QMap<int,uint32_t> records;QVector<uint32_t> pixels((spans.size()+1)*8,0);QMap<QPair<qint64,bool>,uint32_t> sharedImages;
         VkPhysicalDeviceProperties properties;vkGetPhysicalDeviceProperties(gpu,&properties);QSet<QPair<qint64,bool>> unique;QVector<QSize> dimensions;
         for(auto span:spans){auto *entry=scene->entry(span.id);if(!entry||entry->texture.isNull()||!entry->data->hasUvs)continue;auto key=qMakePair(entry->texture.cacheKey(),entry->material.sourceBindings["sourceUvTopLeft"].toBool());if(!unique.contains(key)){unique.insert(key);dimensions.append(entry->texture.size());}}
+        QHash<QString,uint32_t> normalOffsets;
+        for(int i=0;i<spans.size();++i){
+            auto *entry=scene->entry(spans[i].id);if(!entry)continue;
+            const auto &bindings=entry->material.sourceBindings;
+            if(!advancedFinishes||!bindings.contains("materialPath"))continue;
+            auto params=bindings["shaderParameters"].toObject();if(!params.contains("Base_Roughness"))continue;
+            uint32_t rec=(i+1)*8;
+            pixels[rec+4]=1+qRound(255*qBound(0.,params["Base_Roughness"].toDouble(),1.));
+            pixels[rec+5]=params["Base_MicroFiberEnable"].toDouble()>0;
+            auto encoded=bindings["previewNormalXY"].toString();
+            if(!encoded.isEmpty()&&!normalOffsets.contains(encoded)&&quint64(pixels.size()+8192)*4<properties.limits.maxStorageBufferRange){
+                auto xy=QByteArray::fromBase64(encoded.toLatin1());
+                if(xy.size()==32768){normalOffsets.insert(encoded,pixels.size());
+                    for(int j=0;j<xy.size();j+=4)pixels.append(qFromLittleEndian<quint32>(xy.constData()+j));}
+            }
+            pixels[rec+6]=entry->data->hasUvs?normalOffsets.value(encoded):0;
+            pixels[rec+7]=qRound(1024*qBound(0.,bindings["previewNormalStrength"].toDouble(1.),8.));
+            records.insert(entry->id,rec);
+        }
         int divisor=texturePreviewDivisor(dimensions,quint64(pixels.size())*4,properties.limits.maxStorageBufferRange);
         if(!divisor)throw std::runtime_error("Texture records exceed this GPU's storage-buffer limit.");setProperty("texturePreviewDivisor",divisor);
-        for(int i=0;i<spans.size();++i){auto *entry=scene->entry(spans[i].id);if(!entry||entry->texture.isNull()||!entry->data->hasUvs)continue;const auto &sourceImage=entry->texture;bool topLeft=entry->material.sourceBindings["sourceUvTopLeft"].toBool();auto imageKey=qMakePair(sourceImage.cacheKey(),topLeft);auto mode=[](QString s)->uint32_t{return s=="Clamp"?1:s=="Mirror"?2:0;};uint32_t wrap=mode(entry->material.sourceBindings["textureWrapU"].toString())|(mode(entry->material.sourceBindings["textureWrapV"].toString())<<2);if(sharedImages.contains(imageKey)){auto original=sharedImages[imageKey];uint32_t record=(i+1)*4;for(int k=0;k<3;++k)pixels[record+k]=pixels[original+k];pixels[record+3]=wrap;records.insert(entry->id,record);continue;}auto image=divisor>1?sourceImage.scaled(qMax(1,sourceImage.width()/divisor),qMax(1,sourceImage.height()/divisor),Qt::IgnoreAspectRatio,Qt::SmoothTransformation):sourceImage;uint32_t record=(i+1)*4;sharedImages[imageKey]=record;records.insert(entry->id,record);pixels[record]=image.width();pixels[record+1]=image.height();pixels[record+2]=pixels.size();pixels[record+3]=wrap;
+        for(int i=0;i<spans.size();++i){auto *entry=scene->entry(spans[i].id);if(!entry||entry->texture.isNull()||!entry->data->hasUvs)continue;const auto &sourceImage=entry->texture;bool topLeft=entry->material.sourceBindings["sourceUvTopLeft"].toBool();auto imageKey=qMakePair(sourceImage.cacheKey(),topLeft);auto mode=[](QString s)->uint32_t{return s=="Clamp"?1:s=="Mirror"?2:0;};uint32_t wrap=mode(entry->material.sourceBindings["textureWrapU"].toString())|(mode(entry->material.sourceBindings["textureWrapV"].toString())<<2);if(sharedImages.contains(imageKey)){auto original=sharedImages[imageKey];uint32_t record=(i+1)*8;for(int k=0;k<3;++k)pixels[record+k]=pixels[original+k];pixels[record+3]=wrap;records.insert(entry->id,record);continue;}auto image=divisor>1?sourceImage.scaled(qMax(1,sourceImage.width()/divisor),qMax(1,sourceImage.height()/divisor),Qt::IgnoreAspectRatio,Qt::SmoothTransformation):sourceImage;uint32_t record=(i+1)*8;sharedImages[imageKey]=record;records.insert(entry->id,record);pixels[record]=image.width();pixels[record+1]=image.height();pixels[record+2]=pixels.size();pixels[record+3]=wrap;
             for(int y=0;y<image.height();++y)for(int x=0;x<image.width();++x){auto rgba=image.pixel(x,topLeft?image.height()-1-y:y);pixels.append(uint32_t(qRed(rgba))|(uint32_t(qGreen(rgba))<<8)|(uint32_t(qBlue(rgba))<<16)|(uint32_t(qAlpha(rgba))<<24));}
         }
         VkBufferCreateInfo b{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};b.size=pixels.size()*sizeof(uint32_t);if(b.size>properties.limits.maxStorageBufferRange)throw std::runtime_error("Texture data exceeds this GPU's storage-buffer limit.");b.usage=VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;b.sharingMode=VK_SHARING_MODE_EXCLUSIVE;check(vkCreateBuffer(device,&b,nullptr,&textureBuffer),"Create texture buffer");VkMemoryRequirements req;vkGetBufferMemoryRequirements(device,textureBuffer,&req);VkMemoryAllocateInfo a{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};a.allocationSize=req.size;a.memoryTypeIndex=memoryType(req.memoryTypeBits,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);check(vkAllocateMemory(device,&a,nullptr,&textureMemory),"Texture memory");check(vkBindBufferMemory(device,textureBuffer,textureMemory,0),"Bind textures");void *mapped;check(vkMapMemory(device,textureMemory,0,b.size,0,&mapped),"Upload textures");std::memcpy(mapped,pixels.constData(),size_t(b.size));vkUnmapMemory(device,textureMemory);
@@ -255,7 +273,7 @@ public:
 #else
 #ifdef Q_OS_MACOS
         if(QGuiApplication::platformName()!="cocoa")throw std::runtime_error("Vulkan requires a macOS graphical session (Cocoa).");
-        if(qEnvironmentVariableIsEmpty("VK_DRIVER_FILES")&&qEnvironmentVariableIsEmpty("VK_ICD_FILENAMES")&&QString(WORKBENCH_VULKAN_DRIVER).size())qputenv("VK_DRIVER_FILES",WORKBENCH_VULKAN_DRIVER);
+        configureMacVulkanDriver();
         const auto nativeView=winId();
         const char *extensions[]={VK_KHR_SURFACE_EXTENSION_NAME,VK_EXT_METAL_SURFACE_EXTENSION_NAME,VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME};
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};app.pApplicationName="Binary Workbench";app.apiVersion=VK_API_VERSION_1_0;
@@ -344,6 +362,7 @@ VulkanPanel::VulkanPanel(QWidget *parent,MeshScene *sharedScene,bool embedded):Q
     auto *normalsMenu=displayMenu->addMenu("Shading Normals");auto *normalGroup=new QActionGroup(this);normalGroup->setExclusive(true);
     for(int i=0;i<2;++i){auto *action=normalsMenu->addAction(i==0?"Vertex Normals (Smooth)":"Face Normals (Flat)");action->setObjectName(QString("viewportNormalMode%1").arg(i));action->setCheckable(true);action->setChecked(i==0);normalGroup->addAction(action);connect(action,&QAction::triggered,this,[this,i]{setNormalMode(i);});}
     toggle(displayMenu,"Materials / textures",&surface->materials,true);
+    toggle(displayMenu,"AC EVO surface finishes",&surface->advancedFinishes,true)->setObjectName("viewportAceFinishes");
     displayMenu->addSection("Geometry");toggle(displayMenu,"Faces",&surface->showFaces);toggle(displayMenu,"Edges",&surface->showWire);toggle(displayMenu,"Vertices",&surface->showPoints);toggle(displayMenu,"Normals",&surface->showNormals,true);
     displayMenu->addSection("Reference");
     auto *gridMenu=displayMenu->addMenu("Grid");gridMenu->setObjectName("viewportGridMenu");

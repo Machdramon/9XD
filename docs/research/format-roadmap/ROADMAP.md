@@ -152,3 +152,19 @@ Blur now has a read-only reconnaissance and ordered native implementation plan: 
 ### Blur first native slice — 2026-10-27
 
 Bounded single-static-draw CPModel geometry and inline DXT image recipes are now integrated. Real envsphere/specsphere, malformed cases, GLB/FBX and scan-to-scene checks pass (6/0/no skips). Audi multi-buffer and skinned character meshes are still unsupported; seven inline images per model decode. See [Blur implementation receipt](../blur/ROADMAP.md). Full game/scene support is not claimed.
+
+## GT6 course geometry (2026-12-11)
+
+GT6 c068x: PACB discovery and MDL3 v14 inline float3 / indexed triangle decoding integrated. Native scan + decode of the real sample returned 25 meshes, 1127 vertices and 1213 triangles. Main model (3989 shape descriptors) uses external buffers. Next: resolve streamed buffer locations, other vertex formats, UVs and texture bindings.
+
+GT6 c068x (2026-12-12). MDL3 +0xAC points to the streaming manager at file offset 0xD01C0. 417 raw DEFLATE chunks cover all 3989 unique shape IDs (0..3988), declared totals 976763 vertices and 683525 triangles. Stream extent 13037738 bytes. First three chunks failed exact raw DEFLATE checks at every possible contiguous stream base in c068x. Obtain the matching .shapestream and validate chunk sizes and shape offsets before exposing these rows.
+
+2026-12-12 GT6 follow-up. Scan for 3D Data resolves adjacent <course>.shapestream for <course>x. Raw DEFLATE, big-endian float32 and float16 positions, checked triangle lists. Native scan and decode of c164x yielded 4018 meshes / 977630 vertices / 684606 triangles. The same stream paired with c068x yielded 4014 meshes / 977890 vertices / 684738 triangles including all 3989 primary sections. A copy was placed beside the study sample as c068.shapestream. Pending viewport validation, object placement, UVs and texstream materials.
+
+2026-12-12 GT6 diffuse integration. MDL3 material keys -> diffuseMapSampler -> 0x44 parameter +0x38 -> TXS3 record. Read map1/map12, flip V, concatenate raw DEFLATE texstream parts and fall back to PACB bank 1 BC1/2/3. Native scan/decode: c164x 3986 UV, 3977 textured (3864 high) of 4018. c068x 3981 UV, 3972 textured (3859 high) of 4014. Companion copied as c068.texstream. Remaining: 9 UV-bearing draws per sample without a validated diffuse image, secondary models, visual UV and placement checks, secondary samplers and shader layers.
+
+## Group S Challenge Xbox (2026-12-17)
+
+allfile.bin contains 1444 records of 16 bytes from byte 20 (flags, stored size, decoded size, absolute offset), followed by null-terminated names. Course XBM starts with a count of 24-byte texture descriptors and packed payloads. Skip 80-byte planes and 64-byte spatial records. Match the duplicated draw count and the two subcounts before accepting a 20-byte XYZ vertex stream. Each 24-byte draw supplies base vertex, first index, length and topology at offsets 8/12/16/20. Types 5, 6 and 8 are lists, strips and quads. Shibuya main has 5639 draws and four vertex bases. Ignore repeated-index strip degenerates. Native comparison confirmed identical counts for standalone and embedded data. Pending visual validation of UV scale, orientation and bindings.
+
+2026-12-17 Group S Challenge. Extracted and verified 1444 allfile records locally (694329188 bytes). Standalone shibuya_course.xbm via Scan for 3D Data and Render All uses draw +4 high 16 bits as texture ID. Native decode verified 327 BC1/BC3 images for 328 groups (slot 1 empty), 147915 triangles. Archive scan retains one untextured preview per variant. UV signed 16-bit /8192 with V flipped remains provisional.

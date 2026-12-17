@@ -550,8 +550,10 @@ private:
 #include "workspace_window.h"
 #ifndef WORKBENCH_NO_MAIN
 int main(int argc,char **argv){
+#ifndef Q_OS_WIN
     QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
-    QApplication app(argc,argv);QCoreApplication::setOrganizationName("BinaryWorkbench");QCoreApplication::setApplicationName("BinaryWorkbench");QGuiApplication::setApplicationDisplayName("9XD");QCoreApplication::setApplicationVersion("0.4.2");
+#endif
+    QApplication app(argc,argv);QCoreApplication::setOrganizationName("BinaryWorkbench");QCoreApplication::setApplicationName("BinaryWorkbench");QGuiApplication::setApplicationDisplayName("9XD");QCoreApplication::setApplicationVersion("0.4.3");
 #ifdef Q_OS_WIN
     app.setWindowIcon(QIcon(":/branding/windows-runtime-cat.ico"));
 #else

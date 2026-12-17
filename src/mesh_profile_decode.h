@@ -1,4 +1,7 @@
 #pragma once
+#include "ace_mesh.h"
+#include "gt6_model.h"
+#include "groups_xbm.h"
 #include "mesh_profiles.h"
 #include "genki_geometry.h"
 #include "faf_geometry.h"
@@ -55,6 +58,9 @@ inline MeshResult decode(ReadRequest source,const PatchList &patches,const QJson
     if(candidate["profileId"]==RayCityVehicle::ProfileId)return RayCityVehicle::decode(source,patches,candidate,cancel);
     if(candidate["profileId"]==RayCity::ProfileId)return RayCity::decode(source,patches,candidate,cancel);
     if(candidate["profileId"]==BlurScene::Geometry::ProfileId)return BlurScene::Geometry::decode(source,patches,candidate,cancel);
+    if(candidate["profileId"]==GroupS::profile)return GroupS::decode(source,patches,candidate,cancel);
+    if(candidate["profileId"]==GT6::profile)return GT6::decode(source,patches,candidate,cancel);
+    if(candidate["profileId"]=="native-ace-mesh")return AceMesh::decode(source,patches,candidate,cancel);
     if(candidate["profileId"]==Blur::ProfileId)return Blur::decode(source,patches,candidate,cancel);
     if(candidate["profileId"]==Itc::ProfileId)return Itc::decode(source,patches,candidate,cancel);
     if(candidate["profileId"]==InitialDSS::ProfileId)return InitialDSS::decode(source,patches,candidate,cancel);

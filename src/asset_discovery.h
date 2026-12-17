@@ -1,4 +1,7 @@
 #pragma once
+#include "ace_mesh.h"
+#include "gt6_model.h"
+#include "groups_xbm.h"
 #include "binary_document.h"
 #include "genki_mesh_evidence.h"
 #include "genki_materials.h"
@@ -49,6 +52,12 @@ inline QJsonObject discoverAssets(ReadRequest source,const PatchList &patches,co
     if(length<=0)return {{"error","Open a nonempty document first."}};
     for(qint64 offset=0;offset<length;){if(cancel.load())return {{"error","Discovery canceled."}};auto request=source;request.offset=offset;request.length=qMin(qint64(1048576),length-offset);auto read=readPage(request);if(!read.error.isEmpty())return {{"error",read.error}};applyPatches(read.bytes,offset,patches);if(read.bytes.size()!=request.length)return {{"error","Incomplete discovery read."}};bytes+=read.bytes;offset+=read.bytes.size();}
     // Paired Blur scenes already have a native directory; avoid unrelated whole-file heuristics.
+    if(findGeometry && length==source.expectedSize){auto rows=AceMesh::parse(bytes,cancel);if(!rows.isEmpty())return {{"scannedBytes",QString::number(length)},{"meshCandidates",rows},{"status","Assetto Corsa EVO mesh material groups"}};}
+    if(findGeometry && length==source.expectedSize){
+        auto courses=GroupS::scan(bytes,QFileInfo(source.path).fileName(),cancel);
+        if(!courses.isEmpty())return {{"scannedBytes",QString::number(length)},{"meshCandidates",courses},{"status","Group S Challenge: select one course variant for preview."}};
+    }
+    if(findGeometry && bytes.startsWith("PACB") && length==source.expectedSize){auto rows=GT6::scan(bytes,cancel,source.path);if(!rows.isEmpty())return {{"scannedBytes",QString::number(length)},{"meshCandidates",rows},{"status","GT6 MDL3 geometry and available companion streams."}};}
     auto pairedBlur=BlurScene::scan(source,bytes,cancel);if(!pairedBlur.isEmpty()){
         if(cancel.load())return {{"error","Discovery canceled."}};auto check=source;check.offset=0;check.length=0;auto final=readPage(check);if(!final.error.isEmpty())return {{"error",final.error}};QJsonArray imageRows,regions;for(auto row:pairedBlur["images"].toArray())if(imageRows.size()<128)imageRows.append(row);for(auto row:pairedBlur["regions"].toArray())if(regions.size()<32)regions.append(row);
         return {{"blurScene",pairedBlur["summary"]},{"scannedBytes",QString::number(length)},{"scanTruncated",length<source.expectedSize},{"imageCandidates",imageRows},{"meshCandidates",pairedBlur["candidates"]},{"structureRegions",regions},{"notes",pairedBlur["notes"]},{"status","Blur scene: native serialized geometry and primary image references."}};
@@ -96,7 +105,10 @@ inline QJsonObject discoverAssets(ReadRequest source,const PatchList &patches,co
     auto rw=RenderWare::scan(bytes,cancel);for(auto value:rw["candidates"].toArray())meshes.append(value);for(auto value:rw["images"].toArray())images.append(value);for(auto value:rw["notes"].toArray())notes.append(value);
     auto vehicle=RayCityVehicle::scan(bytes,cancel,QFileInfo(source.path).completeBaseName());for(auto v:vehicle["candidates"].toArray())meshes.append(v);for(auto v:vehicle["notes"].toArray())notes.append(v);
     auto raycity=vehicle["recognized"].toBool()?QJsonObject():RayCity::scan(bytes,cancel,QFileInfo(source.path).completeBaseName());for(auto value:raycity["candidates"].toArray())meshes.append(value);for(auto value:raycity["notes"].toArray())notes.append(value);for(auto value:raycity["evidence"].toArray())meshEvidence.append(value);
-    auto blurScene=BlurScene::scan(source,bytes,cancel);auto blur=blurScene["images"].toArray().isEmpty()?Blur::scan(bytes,cancel):QJsonObject{};if(!blurScene.isEmpty()){for(auto value:blurScene["notes"].toArray())notes.append(value);for(auto value:blurScene["regions"].toArray())if(regions.size()<32)regions.append(value);}auto blurImages=blurScene["images"].toArray();if(blurImages.isEmpty())blurImages=blur["images"].toArray();for(auto value:blurImages)if(images.size()<128)images.append(value);for(auto value:blur["candidates"].toArray())meshes.append(value);for(auto value:blurScene["candidates"].toArray())meshes.append(value);for(auto value:blur["notes"].toArray())notes.append(value);
+    // Reading missing keys through non-const QJsonObject::operator[] inserts nulls
+    // and would suppress the VIF and generic geometry scans below.
+    const auto &blurScene=pairedBlur;
+    auto blur=blurScene["images"].toArray().isEmpty()?Blur::scan(bytes,cancel):QJsonObject{};if(!blurScene.isEmpty()){for(auto value:blurScene["notes"].toArray())notes.append(value);for(auto value:blurScene["regions"].toArray())if(regions.size()<32)regions.append(value);}auto blurImages=blurScene["images"].toArray();if(blurImages.isEmpty())blurImages=blur["images"].toArray();for(auto value:blurImages)if(images.size()<128)images.append(value);for(auto value:blur["candidates"].toArray())meshes.append(value);for(auto value:blurScene["candidates"].toArray())meshes.append(value);for(auto value:blur["notes"].toArray())notes.append(value);
     auto itc=Itc::scan(bytes,cancel);for(auto value:itc["candidates"].toArray())meshes.append(value);for(auto value:itc["images"].toArray())if(images.size()<128)images.append(value);for(auto value:itc["notes"].toArray())notes.append(value);
     if(itc.isEmpty()){const auto packages=Xpr2::find(bytes);if(!packages.isEmpty()){for(auto value:Xpr2::images(bytes,packages,128))if(images.size()<128)images.append(value);notes.append(QString("Xbox 360 XPR2 texture package(s) at %1.").arg([&]{QStringList l;for(auto at:packages)l<<QString("0x%1").arg(at,0,16);return l.join(", ");}()));}}
     auto automod=AutoModellista::scan(bytes,cancel,source.path);for(auto v:automod["candidates"].toArray())meshes.append(v);for(auto v:automod["notes"].toArray())notes.append(v);

@@ -97,9 +97,26 @@ inline void initialLocation(QFileDialog &dialog,const QString &location){
     QFileInfo info(location);if(info.isFile()){dialog.setDirectory(info.absolutePath());dialog.selectFile(info.fileName());}else dialog.setDirectory(location);
 }
 inline void prepareOpen(QFileDialog &dialog,QFileDialog::FileMode mode,const QString &location,const QString &filter,QFileDialog::Options options){
-    dialog.setOptions(options|QFileDialog::DontUseNativeDialog|QFileDialog::DontUseCustomDirectoryIcons);dialog.setFileMode(mode);dialog.setAcceptMode(QFileDialog::AcceptOpen);dialog.setSidebarUrls(sidebarUrls());dialog.setViewMode(QFileDialog::Detail);dialog.resize(1050,680);
+    bool nativeOpen = false;
+#ifdef Q_OS_WIN
+    nativeOpen = mode != QFileDialog::Directory &&
+                 !options.testFlag(QFileDialog::DontUseNativeDialog) &&
+                 !QCoreApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+#endif
+    if (!nativeOpen)
+        options |= QFileDialog::DontUseNativeDialog | QFileDialog::DontUseCustomDirectoryIcons;
+    dialog.setOptions(options);
+    dialog.setFileMode(mode);
+    dialog.setAcceptMode(QFileDialog::AcceptOpen);
+    if (!nativeOpen) {
+        dialog.setSidebarUrls(sidebarUrls());
+        dialog.setViewMode(QFileDialog::Detail);
+        dialog.resize(1050,680);
+        if (mode == QFileDialog::Directory) fastListing(dialog);
+        else addSearch(dialog);
+    }
     if(!filter.isEmpty())dialog.setNameFilter(filter);else if(mode!=QFileDialog::Directory)dialog.setNameFilters({"All files (*)","Binary / game resources (*.bin *.dat *.nfc *.0iv *.sdb *.pak *.arc *.farc)","Images (*.png *.jpg *.jpeg *.bmp *.tga *.dds *.tm2)","Scripts / profiles (*.py *.cpp *.h *.json)"});
-    if(mode==QFileDialog::Directory)fastListing(dialog);else addSearch(dialog);
+
     initialLocation(dialog,location);
 }
 inline QString getOpenFileName(QWidget *parent=nullptr,const QString &caption={},const QString &dir={},const QString &filter={},QString *selectedFilter=nullptr,QFileDialog::Options options={}){

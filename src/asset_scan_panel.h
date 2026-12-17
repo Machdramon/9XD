@@ -1,4 +1,5 @@
 #pragma once
+#include "ace_animation.h"
 #include "asset_discovery.h"
 #include "file_dialogs.h"
 #include "memory_budget.h"
@@ -44,6 +45,13 @@ public:
         auto *outer=new QVBoxLayout(this);outer->setContentsMargins(0,0,0,0);auto *scroller=new QScrollArea;scroller->setObjectName("scanPanelScroll");scroller->setWidgetResizable(true);scroller->setFrameShape(QFrame::NoFrame);
         auto *content=new QWidget;scroller->setWidget(content);outer->addWidget(scroller);auto *layout=new QVBoxLayout(content);
         auto *bar=new QHBoxLayout;auto *scan=new QPushButton(mode=="mesh"?"Scan for 3D Data":mode=="image"?"Scan for Textures / Images":"Scan File");scan->setObjectName("scanStart");stop_=new QPushButton("Cancel Scan");stop_->setEnabled(false);bar->addWidget(scan);bar->addWidget(stop_);bar->addStretch();auto *profiles=new QPushButton("Profiles...");profiles->setObjectName("scanMeshProfiles");profiles->setVisible(mode!="image");bar->addWidget(profiles);connect(profiles,&QPushButton::clicked,this,[this]{auto *dialog=new MeshProfileDialog(view_,this);dialog->changed=[this]{++generation_;if(cancel_)cancel_->store(true);valid_=false;result_={};tree_->clear();selectionChanged();status_->setText("Profiles changed. Scan again.");if(published)published({});};dialog->show();});layout->addLayout(bar);
+        if(mode=="mesh"){
+            auto animations=new QPushButton("AC EVO Animations…");
+            bar->insertWidget(2,animations);
+            connect(animations,&QPushButton::clicked,this,[this]{
+                if(view_)AceAnimation::show(this,view_->meshSource().path);
+            });
+        }
         // Progress sits directly under the scan buttons: busy during scans, determinate (done / total, rate, ETA) during batches.
         auto *progressRow=new QHBoxLayout;progress_=new QProgressBar;progress_->setObjectName("scanProgress");progress_->setRange(0,0);progress_->setTextVisible(true);progress_->setMinimumHeight(22);progress_->hide();progressRow->addWidget(progress_,1);batchStop_=new QPushButton("Stop");batchStop_->setObjectName("scanStopBatch");batchStop_->setToolTip("Stop after the current preview; already loaded results are kept.");batchStop_->setEnabled(false);batchStop_->hide();progressRow->addWidget(batchStop_);layout->addLayout(progressRow);
         status_=new QLabel("Ready. Scan the active document.");status_->setObjectName("scanStatus");status_->setWordWrap(true);status_->setToolTip("Scan results are evidence, not a guarantee of complete format support.");layout->addWidget(status_);

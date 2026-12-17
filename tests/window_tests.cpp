@@ -340,6 +340,16 @@ private slots:
         QCOMPARE(Blur::meshUv(-.25f,1),1.25f);QCOMPARE(Blur::meshUv(2.25f,1),-1.25f);
     }
 
+    void evoWheelMaterialRender(){
+        auto path=qEnvironmentVariable("WORKBENCH_EVO_WHEEL");if(path.isEmpty())QSKIP("Set WORKBENCH_EVO_WHEEL");
+        QTemporaryDir tmp;MainWindow window(tmp.filePath("layout.json"));window.resize(1300,850);window.show();window.openInPlace(path);
+        QTRY_VERIFY(!window.documentView()->busy());auto *scan=dynamic_cast<AssetScanPanel *>(window.findChild<QWidget *>("assetScanPanel_mesh"));QVERIFY(scan);scan->startScan();
+        auto *all=scan->findChild<QPushButton *>("scanRenderAll");QTRY_VERIFY_WITH_TIMEOUT(all->isEnabled(),30000);all->click();
+        auto *panel=window.findChild<VulkanPanel *>();QVERIFY(panel);QTRY_COMPARE_WITH_TIMEOUT(panel->scene()->entries().size(),10,60000);
+        int tinted=0,images=0;for(auto &entry:panel->scene()->entries()){if(!entry.texture.isNull())++images;else if(entry.material.baseColor!=QColor(Qt::white))++tinted;}QCOMPARE(tinted,8);QCOMPARE(images,2);
+        auto *dock=window.findChild<QDockWidget *>("vulkanDock");QVERIFY(dock);dock->setFloating(true);dock->resize(900,700);dock->move(80,80);dock->show();dock->raise();dock->activateWindow();QTest::qWait(500);panel->setViewOrientation(4);panel->frameView(1);auto *status=panel->findChild<QLabel *>("vulkanStatus");QTRY_VERIFY_WITH_TIMEOUT(status->text().contains("28277 triangles"),15000);QTest::qWait(1500);
+        auto *surface=panel->findChild<QWidget *>("vulkanSurface");QVERIFY(surface);auto corner=surface->mapToGlobal(QPoint(0,0));QVERIFY(surface->screen()->grabWindow(0,corner.x(),corner.y(),surface->width(),surface->height()).save(qEnvironmentVariable("WORKBENCH_EVO_SCREEN")));
+    }
     void blurStaticModel(){
         auto w=[](quint32 n){QByteArray b(4,0);qToLittleEndian(n,b.data());return b;};const QByteArray ra("RA\0\0",4);
         auto chunk=[&](QByteArray tag,QByteArray body){tag.resize(8,0);return tag+w(quint32(body.size()+16))+w(0x410000)+body;};
@@ -558,7 +568,16 @@ private slots:
             return chunk(0x10,chunk(1,words({1}))+chunk(0xe,chunk(1,frame))+chunk(0x1a,chunk(1,words({1}))+chunk(0xf,chunk(1,data)+list))+chunk(0x14,chunk(1,words({0,0,5,0}))));};
         auto red=native("surface-a",Qt::red),blue=native("surface-b",Qt::blue);auto b=dictionary(red,blue)+model(true);std::atomic_bool cancel=false;auto scan=RenderWare::scan(b,cancel);auto list=scan["candidates"].toArray();QCOMPARE(list.size(),2);QCOMPARE(scan["images"].toArray().size(),2);RenderWare::Session session;qint64 triangles=0;QVector<ExportMesh> exports;
         for(auto v:list){auto c=v.toObject();auto result=RenderWare::decode(memorySource(b),{},c,cancel,&session);QVERIFY2(result.mesh,qPrintable(result.error));QCOMPARE(result.mesh->triangles.size(),3);QVERIFY(result.surface);QVERIFY(!result.surface->texture.isNull());QCOMPARE(result.surface->texture.pixelColor(0,0),c["rwMaterialKey"].toString().compare("surface-a",Qt::CaseInsensitive)==0?QColor(Qt::red):QColor(Qt::blue));triangles+=result.mesh->triangles.size()/3;exports.append({c["name"].toString(),"synthetic",result.mesh,result.surface->texture,result.surface->material});}
-        QCOMPARE(triangles,2);QTemporaryDir dir;ModelExportOptions options;auto glb=exportModel(dir.filePath("rw.glb"),exports,options);QVERIFY2(glb.ok,qPrintable(glb.error));options.format=ModelFormat::Fbx;auto fbx=exportModel(dir.filePath("rw.fbx"),exports,options);QVERIFY2(fbx.ok,qPrintable(fbx.error));
+        QCOMPARE(triangles,2);QTemporaryDir dir;ModelExportOptions options;auto glb=exportModel(dir.filePath("rw.glb"),exports,options);QVERIFY2(glb.ok,qPrintable(glb.error));
+        options.format=ModelFormat::Fbx;
+        auto fbx=exportModel(dir.filePath("rw.fbx"),exports,options);
+#ifdef WORKBENCH_FBX_SDK
+        QVERIFY2(fbx.ok,qPrintable(fbx.error));
+#else
+        QVERIFY(!fbx.ok);
+        QVERIFY2(fbx.error.contains("Autodesk FBX SDK"),qPrintable(fbx.error));
+        QVERIFY(!QFileInfo::exists(dir.filePath("rw.fbx")));
+#endif
         auto candidate=list.first().toObject();candidate["rwTextureOffset"]=list.last().toObject()["rwTextureOffset"];QVERIFY(!RenderWare::decode(memorySource(b),{},candidate,cancel).mesh);
         auto changedScope=list.first().toObject();changedScope["rangeEnd"]=QString::number(b.size()-1);QVERIFY(!RenderWare::decode(memorySource(b),{},changedScope,cancel,&session).mesh);
         ImageRecipe recipe;recipe.format="Encoded image";recipe.container="RenderWare TXD";recipe.offset=scan["images"].toArray().first().toObject()["settings"].toObject()["offset"].toString().toLongLong();auto preview=decodeBinaryImage(memorySource(b),{},recipe,cancel);QVERIFY2(!preview.image.isNull(),qPrintable(preview.error));QCOMPARE(preview.image.pixelColor(0,0),QColor(Qt::red));
@@ -1658,7 +1677,7 @@ cancel=true;QVERIFY(!MeshProfiles::decode(source,{},candidates.first().toObject(
         std::atomic_bool cancel=false;auto discovered=discoverAssets(window.documentView()->meshSource(),{},cancel);QVERIFY2(!discovered.contains("error"),qPrintable(discovered["error"].toString()));bool found=false;for(auto value:discovered["meshCandidates"].toArray())if(value.toObject()["settings"].toObject()["vertexCount"]==87207)found=true;QVERIFY(found);auto *dock=window.sessionDock("meshControlsDock");QVERIFY(!dock->findChild<QCheckBox *>("meshReadUvs")->isChecked());auto result=AiDecoderSetup::loadMeshFile(dock,setup,window.documentView()->fileSize());QVERIFY2(!result.contains("error"),qPrintable(result["error"].toString()));QVERIFY(!dock->findChild<QCheckBox *>("meshReadUvs")->isChecked());QVERIFY(!dock->findChild<QCheckBox *>("meshReadNormals")->isChecked());
         if(qEnvironmentVariableIsSet("WORKBENCH_GPU_TEST")){window.resize(1280,900);window.show();}
         auto *chat=dynamic_cast<AiChatPanel *>(window.findChild<QWidget *>("aiChatPanel"));auto *renderer=window.findChild<VulkanPanel *>();QSignalSpy finished(renderer,&VulkanPanel::meshCalculationFinished);chat->requestMeshDecode();QTRY_COMPARE_WITH_TIMEOUT(finished.size(),1,20000);QVERIFY2(finished.first()[0].toBool(),qPrintable(finished.first()[1].toString()));QCOMPARE(renderer->scene()->entries().size(),1);auto mesh=renderer->scene()->entries().first().data;QCOMPARE(mesh->vertices.size(),87207);QCOMPARE(mesh->triangles.size()/3,29069);QVERIFY(!mesh->hasUvs);
-        if(qEnvironmentVariableIsSet("WORKBENCH_GPU_TEST")){auto *status=renderer->findChild<QLabel *>("vulkanStatus");QTRY_VERIFY2_WITH_TIMEOUT(status->text().startsWith("Vulkan Ã‚Â·"),qPrintable(status->text()),15000);QTRY_VERIFY(status->text().contains("29069 triangles"));qInfo().noquote()<<status->text();}
+        if(qEnvironmentVariableIsSet("WORKBENCH_GPU_TEST")){auto *status=renderer->findChild<QLabel *>("vulkanStatus");QTRY_VERIFY2_WITH_TIMEOUT(status->text().startsWith("Vulkan ·"),qPrintable(status->text()),15000);QTRY_VERIFY(status->text().contains("29069 triangles"));qInfo().noquote()<<status->text();}
     }
     void assistantDecodesEmbeddedEncodedImage(){
         QTemporaryDir dir;auto old=qApp->property("workspaceSettingsFile");qApp->setProperty("workspaceSettingsFile",dir.filePath("embedded.ini"));auto restore=qScopeGuard([old]{qApp->setProperty("workspaceSettingsFile",old);});
@@ -2164,10 +2183,10 @@ cancel=true;QVERIFY(!MeshProfiles::decode(source,{},candidates.first().toObject(
         auto *status=panel.findChild<QLabel *>("vulkanStatus");
         auto *mode=panel.findChild<QComboBox *>("meshSelectionMode");
         auto *labels=panel.findChild<QCheckBox *>("meshLabels");
-        QTRY_VERIFY_WITH_TIMEOUT(status->text().startsWith("Vulkan Ã‚Â·"),15000);
+        QTRY_VERIFY_WITH_TIMEOUT(status->text().startsWith("Vulkan ·"),15000);
         QTRY_VERIFY(status->text().contains("252 triangles"));QVERIFY(surface->property("geometryDeviceLocal").toBool());
         qInfo().noquote()<<status->text();
-        auto capture=[&](QString name){qInfo().noquote()<<name;QTest::qWait(400);return status->text().startsWith("Vulkan Ã‚Â·");}; // Capture GPU frames with VK_LAYER_LUNARG_screenshot; QWidget grabs omit native Vulkan.
+        auto capture=[&](QString name){qInfo().noquote()<<name;QTest::qWait(400);return status->text().startsWith("Vulkan ·");}; // Capture GPU frames with VK_LAYER_LUNARG_screenshot; QWidget grabs omit native Vulkan.
         QVERIFY(capture("sphere-initial"));
         QImage checker(8,8,QImage::Format_RGBA8888);for(int y=0;y<8;++y)for(int x=0;x<8;++x)checker.setPixelColor(x,y,(x+y)%2?Qt::red:Qt::white);QVERIFY(panel.scene()->setTexture(panel.scene()->active(),checker,"Checker"));QVERIFY(capture("sphere-textured"));
         QVERIFY(panel.scene()->setMaterial(panel.scene()->active(),{"Paint",QColor("#40c0ff"),false}));QVERIFY(panel.scene()->setTransform(panel.scene()->active(),{},{0,25,0},{1,1.2,.8}));panel.findChild<QDoubleSpinBox *>("viewportAmbient")->setValue(.4);QVERIFY(capture("sphere-material-transform"));
@@ -2188,14 +2207,14 @@ cancel=true;QVERIFY(!MeshProfiles::decode(source,{},candidates.first().toObject(
         QApplication::sendEvent(surface,&wheel);
         QVERIFY(capture("sphere-camera"));
         auto before=status->text();host.resize(1050,800);
-        QTRY_VERIFY(status->text()!=before);QVERIFY(status->text().startsWith("Vulkan Ã‚Â·"));
+        QTRY_VERIFY(status->text()!=before);QVERIFY(status->text().startsWith("Vulkan ·"));
         QVERIFY(capture("sphere-resized"));
         panel.hide();QTest::qWait(100);panel.show();QTest::qWait(200);
-        QVERIFY(status->text().startsWith("Vulkan Ã‚Â·"));
+        QVERIFY(status->text().startsWith("Vulkan ·"));
         dock->setFloating(true);dock->resize(900,680);QTest::qWait(400);
-        QVERIFY(status->text().startsWith("Vulkan Ã‚Â·"));
+        QVERIFY(status->text().startsWith("Vulkan ·"));
         dock->setFloating(false);QTest::qWait(400);
-        QVERIFY(status->text().startsWith("Vulkan Ã‚Â·"));
+        QVERIFY(status->text().startsWith("Vulkan ·"));
         auto second=panel.scene()->add(result.mesh,"Second");
         QTRY_VERIFY(status->text().contains("504 triangles"));
         panel.scene()->setVisible(second,false);

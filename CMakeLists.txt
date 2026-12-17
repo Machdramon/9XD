@@ -1,5 +1,14 @@
 cmake_minimum_required(VERSION 3.24)
-project(NinesXD VERSION 0.4.2 LANGUAGES C CXX)
+# Select the active Xcode SDK before project() runs its first linker probe.
+# Explicit toolchain, cache and environment selections take precedence.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_TOOLCHAIN_FILE
+   AND NOT DEFINED ENV{CMAKE_TOOLCHAIN_FILE} AND NOT CMAKE_OSX_SYSROOT AND "$ENV{SDKROOT}" STREQUAL "")
+    execute_process(COMMAND xcrun --sdk macosx --show-sdk-path
+        OUTPUT_VARIABLE workbench_macos_sdk OUTPUT_STRIP_TRAILING_WHITESPACE
+        COMMAND_ERROR_IS_FATAL ANY)
+    set(CMAKE_OSX_SYSROOT "${workbench_macos_sdk}" CACHE PATH "macOS SDK" FORCE)
+endif()
+project(NinesXD VERSION 0.4.3 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -36,6 +45,22 @@ set_target_properties(nines_lzx PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(nines_lzx PRIVATE third_party/libmspack)
 link_libraries(nines_lzx)
 add_compile_definitions(WORKBENCH_LZX)
+if(APPLE)
+    if(NOT DEFINED ENV{VULKAN_SDK})
+        file(GLOB sdk_candidates "$ENV{HOME}/VulkanSDK/*/macOS")
+        list(SORT sdk_candidates COMPARE NATURAL ORDER DESCENDING)
+        foreach(sdk IN LISTS sdk_candidates)
+            if(EXISTS "${sdk}/bin/glslc" AND EXISTS "${sdk}/include/vulkan/vulkan.h")
+                set(ENV{VULKAN_SDK} "${sdk}")
+                break()
+            endif()
+        endforeach()
+    endif()
+    set(driver "$ENV{VULKAN_SDK}/share/vulkan/icd.d/MoltenVK_icd.json")
+    if(EXISTS "${driver}")
+        set(WORKBENCH_VULKAN_DRIVER "${driver}" CACHE FILEPATH "MoltenVK driver manifest")
+    endif()
+endif()
 find_package(Vulkan REQUIRED)
 find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter Development.Embed)
 qt_standard_project_setup()
@@ -146,6 +171,19 @@ if(WIN32 AND BUILD_TESTING)
 endif()
 
 if(WIN32)
+    # Explorer launches do not inherit the IDE's Qt and Python search paths.
+    add_custom_command(TARGET binary_workbench POST_BUILD
+        COMMAND "$<TARGET_FILE_DIR:Qt6::qmake>/windeployqt.exe"
+            --no-translations --no-compiler-runtime --no-opengl-sw
+            "$<TARGET_FILE:binary_workbench>"
+        VERBATIM)
+    get_target_property(python_type Python3::Python TYPE)
+    if(python_type STREQUAL "SHARED_LIBRARY")
+        add_custom_command(TARGET binary_workbench POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:Python3::Python>" "$<TARGET_FILE_DIR:binary_workbench>"
+            VERBATIM)
+    endif()
     foreach(target binary_workbench reader_tests window_tests)
         if(TARGET ${target})
             add_custom_command(TARGET ${target} POST_BUILD

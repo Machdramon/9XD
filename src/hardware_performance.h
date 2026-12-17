@@ -16,14 +16,25 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#elif defined(Q_OS_MACOS)
+#include "metal_surface.h"
 #endif
 namespace HardwarePerformance {
 inline QJsonObject detect(){
     QJsonObject report{{"logicalProcessors",qMax(1,QThread::idealThreadCount())},{"architecture",QSysInfo::currentCpuArchitecture()}};
 #ifdef Q_OS_WIN
     MEMORYSTATUSEX memory{};memory.dwLength=sizeof(memory);if(GlobalMemoryStatusEx(&memory)){report["ramBytes"]=QString::number(memory.ullTotalPhys);report["availableRamBytes"]=QString::number(memory.ullAvailPhys);}
+#elif defined(Q_OS_MACOS)
+    if(const auto bytes=macPhysicalMemoryBytes())report["ramBytes"]=QString::number(bytes);
+    configureMacVulkanDriver();
 #endif
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};app.pApplicationName="9XD hardware detection";app.apiVersion=VK_API_VERSION_1_0;VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};ci.pApplicationInfo=&app;VkInstance instance{};
+#ifdef Q_OS_MACOS
+    const char *extensions[]={VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME};
+    ci.enabledExtensionCount=1;
+    ci.ppEnabledExtensionNames=extensions;
+    ci.flags|=VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+#endif
     if(vkCreateInstance(&ci,nullptr,&instance)!=VK_SUCCESS)return report;
     uint32_t count=0;if(vkEnumeratePhysicalDevices(instance,&count,nullptr)==VK_SUCCESS&&count){std::vector<VkPhysicalDevice> devices(count);if(vkEnumeratePhysicalDevices(instance,&count,devices.data())==VK_SUCCESS){qint64 best=-1;for(auto gpu:devices){VkPhysicalDeviceProperties props{};VkPhysicalDeviceMemoryProperties memory{};vkGetPhysicalDeviceProperties(gpu,&props);vkGetPhysicalDeviceMemoryProperties(gpu,&memory);quint64 local=0;for(uint32_t i=0;i<memory.memoryHeapCount;++i)if(memory.memoryHeaps[i].flags&VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)local+=memory.memoryHeaps[i].size;auto score=(props.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU?1000000LL:props.deviceType==VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU?100000LL:0)+qint64(local/(1024*1024));if(score>best){best=score;report["gpu"]=QString::fromUtf8(props.deviceName);report["deviceLocalBytes"]=QString::number(local);report["dedicatedGpu"]=props.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;}}}}
     vkDestroyInstance(instance,nullptr);return report;
