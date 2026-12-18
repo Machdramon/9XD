@@ -1,5 +1,6 @@
 #pragma once
 #include "workbench_icons.h"
+#include "game_support.h"
 #include "command_palette.h"
 #include <QShortcut>
 #include <QToolButton>
@@ -614,7 +615,11 @@ private:
         for(auto *action:menuBar()->actions())menuBar()->removeAction(action);bar_->clear();
         if(!fallback_){fallback_=new QMenu("File",this);auto *create=fallback_->addAction("New File");create->setShortcut(QKeySequence::New);connect(create,&QAction::triggered,this,[this]{newDocument();});
             auto *open=fallback_->addAction("Open File…");open->setShortcut(QKeySequence::Open);connect(open,&QAction::triggered,this,[this]{auto paths=WorkbenchFiles::getOpenFileNames(this,"Open Files");for(const auto &path:paths)openFile(path);});fallback_->addSeparator();connect(fallback_->addAction("Settings"),&QAction::triggered,this,[this]{showSettings();});fallback_->addSeparator();connect(fallback_->addAction("Exit"),&QAction::triggered,this,&QWidget::close);}
-        menuBar()->addMenu(fallback_);menuBar()->addMenu(toolbarsMenu_);menuBar()->addMenu(moduleWindowsMenu_);menuBar()->addMenu(themeMenu_);setWindowTitle("9XD");refreshDetachedWindows();
+        if(!emptyHelp_){
+            emptyHelp_=new QMenu("&Help",this);
+            emptyHelp_->addAction("Game Support",this,[this]{showGameSupport(this);});
+        }
+        menuBar()->addMenu(fallback_);menuBar()->addMenu(toolbarsMenu_);menuBar()->addMenu(moduleWindowsMenu_);menuBar()->addMenu(themeMenu_);menuBar()->addMenu(emptyHelp_);setWindowTitle("9XD");refreshDetachedWindows();
     }
     void keepModuleWindowOnScreen(QWidget *window){
         bool accessible=false;auto title=window->frameGeometry();title.setHeight(30);
@@ -682,7 +687,7 @@ private:
     }
     QWidget *openDocumentsBar_=nullptr;QTabBar *openDocuments_=nullptr;QList<QPointer<QMdiSubWindow>> openDocumentWindows_;
     QWidget *statusLine_=nullptr,*rail_=nullptr;QLabel *statusInfo_=nullptr;QList<QShortcut *> statusShortcuts_;
-    QMdiArea *mdi_;QToolBar *bar_;QMenu *toolbarsMenu_,*documentsMenu_,*listMenu_,*themeMenu_,*fallback_=nullptr;
+    QMdiArea *mdi_;QToolBar *bar_;QMenu *toolbarsMenu_,*documentsMenu_,*listMenu_,*themeMenu_,*fallback_=nullptr,*emptyHelp_=nullptr;
     QPointer<DocumentSubWindow> active_;QPointer<CompactDocumentTabs> documentTabs_;QList<QPointer<DocumentSubWindow>> sessions_;QHash<QString,QByteArray> sharedLayouts_;QString panelLayout_="classic";QHash<QString,QHash<QString,QByteArray>> layoutStates_;
     QWidget *deckHeader_=nullptr,*deckFooter_=nullptr,*deckProgress_=nullptr;QToolButton *deckDocument_=nullptr;QHBoxLayout *deckChips_=nullptr;QProgressBar *deckProgressBar_=nullptr;QLabel *deckProgressLabel_=nullptr,*deckThreads_=nullptr;
     QTimer *deckTimer_=nullptr,*dockWatch_=nullptr;HudModeDock *modeDock_=nullptr;QPointF dockAnchor_{-1,-1};bool dockHovered_=false;QElapsedTimer dockLastSeen_;struct BusyWork {QPointer<QProgressBar> bar;qint64 started;QString title;};QHash<QProgressBar *,BusyWork> busySince_;

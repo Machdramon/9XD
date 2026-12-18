@@ -1,6 +1,10 @@
 # 9XD coordination plan
 
-Updated: 2026-12-17. 0.4.3 release.
+Updated: 2026-12-18. English game support register.
+
+- [x] Added [game support](game-support.md) with 55 entries covering game editions, study samples and unresolved containers. README links to the register. CMake embeds it in Help > Game Support for offline search and sorting (src/game_support.h, src/main.cpp, src/workspace_window.h).
+- [x] Windows-local targeted tests gameSupportRegister and embeddedBrandingAndAbout passed with the local development tree. Checked table length, mixed-case accented search and sorting. Historical game results were consolidated, not rerun. No macOS validation.
+- [ ] Reader owners update the affected row and review date alongside the coordination plan whenever evidence changes. Verify unclassified samples and keep development-only features distinct from released builds.
 
 - [x] Windows Release x64 passed deployment, Python runner, ZIP integrity and SHA256 (dcbd820e4c5e29e683709ba3f5e8daae17ed265b85ca62230f73126ffeeac6d8). Qt translation catalogs unavailable. Full test suite and macOS not tested.
 - [x] Published v0.4.3 at b30e64c as latest stable. GitHub verified ZIP, checksum and logo sizes and digests. Next: test native picker and track UVs interactively. See docs/releases/v0.4.3.md for scope and known limitations.

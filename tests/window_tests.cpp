@@ -1377,6 +1377,23 @@ cancel=true;QVERIFY(!MeshProfiles::decode(source,{},candidates.first().toObject(
     void localNfsu2ProfileAssistant(){
         if(!qEnvironmentVariableIsSet("WORKBENCH_AI_NFSU2_SMOKE"))QSKIP("Optional local model profile test.");QTemporaryDir dir;auto old=qApp->property("workspaceSettingsFile");qApp->setProperty("workspaceSettingsFile",dir.filePath("profile-ai.ini"));auto restore=qScopeGuard([old]{qApp->setProperty("workspaceSettingsFile",old);});auto file=qEnvironmentVariable("WORKBENCH_NFSU2_FIXTURE");QVERIFY(!file.isEmpty());MainWindow window(dir.filePath("layout.json"));window.openInPlace(file);QTRY_COMPARE(window.documentView()->fileSize(),qint64(7499600));auto *chat=dynamic_cast<AiChatPanel *>(window.findChild<QWidget *>("aiChatPanel"));chat->refreshModels();auto *models=chat->findChild<QComboBox *>("ollamaModels");QTRY_VERIFY_WITH_TIMEOUT(models->count()>0,5000);models->setCurrentText("qwen3:14b");auto *q=chat->findChild<QPlainTextEdit *>("aiQuestion");auto *send=chat->findChild<QPushButton *>("aiSend");q->setPlainText("Use get_mesh_profiles to read the nfsu2-pc profile definition and summarize its purpose. Do not render.");send->click();QTRY_VERIFY_WITH_TIMEOUT(!chat->isRunning(),180000);auto *renderer=window.findChild<VulkanPanel *>();QCOMPARE(renderer->scene()->entries().size(),0);q->setPlainText("Use the NFSU2 profile to scan this binary and render a 3D part now.");send->click();QTRY_VERIFY_WITH_TIMEOUT(!chat->isRunning(),180000);auto transcript=chat->findChild<QPlainTextEdit *>("aiTranscript")->toPlainText();qInfo().noquote()<<transcript;QVERIFY2(!transcript.contains("Analysis budget reached"),qPrintable(transcript));QCOMPARE(renderer->scene()->entries().size(),1);QVERIFY(renderer->scene()->entries().first().name.contains("NFS"));QVERIFY(!renderer->scene()->entries().first().data->triangles.isEmpty());QVERIFY(!window.documentView()->dirty());
     }
+    void gameSupportRegister(){
+        QTemporaryDir dir;MainWindow window(dir.filePath("layout.json"));
+        auto *action=window.findChild<QAction *>("gameSupportAction");QVERIFY(action);
+        action->trigger();
+        auto *dialog=window.findChild<QDialog *>("gameSupportDialog");QVERIFY(dialog);
+        auto *table=dialog->findChild<QTableWidget *>();QVERIFY(table);
+        auto *search=dialog->findChild<QLineEdit *>();QVERIFY(search);
+        QVERIFY(table->rowCount()>=55);
+        search->setText("nÜrburgring");
+        table->sortItems(1,Qt::DescendingOrder);
+        int count=0;
+        for(int i=0;i<table->rowCount();++i)if(!table->isRowHidden(i)){
+            QCOMPARE(table->item(i,0)->text(),QString("Assetto Corsa EVO"));++count;
+        }
+        QCOMPARE(count,1);
+        dialog->close();
+    }
     void embeddedBrandingAndAbout(){
         QVERIFY(!QPixmap(":/branding/logo-sticker.png").isNull());QTemporaryDir dir;MainWindow window(dir.filePath("layout.json"));auto *action=window.findChild<QAction *>("showAbout9XD");QVERIFY(action);action->trigger();auto *dialog=window.findChild<QDialog *>("about9xdDialog");QVERIFY(dialog);QVERIFY(dialog->isVisible());QVERIFY(dialog->windowFlags().testFlag(Qt::FramelessWindowHint));QVERIFY(dialog->testAttribute(Qt::WA_TranslucentBackground));QCOMPARE(dialog->findChildren<QLabel *>().size(),1);QVERIFY(dialog->findChild<QToolButton *>("aboutClose"));if(QFile::exists(":/branding/about-splash.png"))QVERIFY(QImage(":/branding/about-splash.png").hasAlphaChannel());QCOMPARE(QImage(":/branding/logo-sticker.png").pixelColor(0,0).alpha(),0);QCOMPARE(dialog->windowTitle(),QString("About 9XD"));QVERIFY(!dialog->windowIcon().isNull());QCOMPARE(dialog->findChild<QLabel *>("aboutSpecialThanks")->text(),QString("Special thanks to Zuz, Nines, Taku, GPT and more."));QVERIFY(dialog->findChild<QWidget *>("aboutSplash"));auto capture=qEnvironmentVariable("WORKBENCH_ABOUT_CAPTURE");if(!capture.isEmpty()){QTest::qWait(100);QVERIFY(dialog->grab().save(capture));}QPointer<QDialog> guard=dialog;dialog->findChild<QToolButton *>("aboutClose")->click();QTRY_VERIFY(guard.isNull());
     }

@@ -1,5 +1,6 @@
 #include "reconstruction_inspectors.h"
 #include "about_dialog.h"
+#include "game_support.h"
 #include "file_dialogs.h"
 #include "ai_chat_panel.h"
 #include "asset_scan_panel.h"
@@ -471,6 +472,9 @@ public:
             existingTools->addAction(action);
         disclaimer->setText("About"); about->addAction(disclaimer); about->addSeparator();
         docs->setText("Documentation"); about->addAction(docs);
+        auto *support=about->addAction("Game Support");
+        support->setObjectName("gameSupportAction");
+        connect(support,&QAction::triggered,this,[this]{showGameSupport(this);});
 
         sessionDocks_=findChildren<QDockWidget *>(QString(),Qt::FindDirectChildrenOnly);
         for(auto *dock:sessionDocks_){dock->setProperty("initialArea",int(dockWidgetArea(dock)));dock->setProperty("sessionVisible",!dock->isHidden());}

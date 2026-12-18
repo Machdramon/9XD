@@ -6,6 +6,8 @@
 
 The project is under active development. Some tools and format variants are still incomplete; console texture support is specific to the formats and memory layouts listed below.
 
+[Game support and research](docs/game-support.md) lists tested samples, known gaps, animations, AI routes and the next check for each title. Open **Help → Game Support** in builds that include the tracker.
+
 ## Download and run
 
 Download **[9XD 0.4.3 for Windows x64](https://github.com/Machdramon/9XD/releases/download/v0.4.3/9XD-0.4.3-windows-x64.zip)**. See the [release page](https://github.com/Machdramon/9XD/releases/tag/v0.4.3) for the SHA-256 checksum and [release notes](docs/releases/v0.4.3.md).
